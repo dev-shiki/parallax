@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+*.log
+*.exe
+*.out
+*.test
+/parallax
+.env
+.env.*
+
+# Keep compiled browser Go AST WebAssembly artifacts tracked for GitHub Pages
+!web/parallax.wasm
+!web/wasm_exec.js

@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parallax | Gno v1.8 Security &amp; IAVL Forensic Workbench</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0B0B0D;
+      --rail: #101013;
+      --surface: #141418;
+      --surface-2: #1B1B21;
+      --border: #25252D;
+      --border-hi: #383844;
+      --text: #F4F4F6;
+      --muted: #8E8E9E;
+      --amber: #F59E0B;
+      --amber-dim: rgba(245, 158, 11, 0.12);
+      --ok: #22C55E;
+      --ok-dim: rgba(34, 197, 94, 0.12);
+      --crit: #EF4444;
+      --crit-dim: rgba(239, 68, 68, 0.12);
+      --sans: "Plus Jakarta Sans", -apple-system, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top toolbar */
+    .toolbar {
+      min-height: 52px;
+      background: var(--rail);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+    .brand-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .tool-brand {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      min-width: 0;
+    }
+    .logo-mark {
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--amber);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--amber);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .tool-brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .tool-sep { color: var(--border-hi); }
+    .tool-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .brand-pitch {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .brand-pitch code {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      background: var(--surface-2);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .header-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .engine-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 3px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .engine-pill.live {
+      color: #DCFCE7;
+      background: var(--ok-dim);
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+    .engine-pill.fallback {
+      color: var(--amber);
+      background: var(--amber-dim);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .height-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--amber);
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 3px 10px;
+      border-radius: 3px;
+    }
+
+    /* Workbench 2-column shell: Left Target Sidebar + Main Forensic Canvas */
+    .workbench {
+      display: grid;
+      grid-template-columns: 296px minmax(0, 1fr);
+      min-height: calc(100vh - 58px);
+    }
+    @media (max-width: 980px) { .workbench { grid-template-columns: 1fr; } }
+
+    .sidebar {
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+    @media (max-width: 980px) { .sidebar { border-right: none; border-bottom: 1px solid var(--border); } }
+
+    .sb-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .preset-list { display: flex; flex-direction: column; gap: 4px; }
+    .preset-btn {
+      width: 100%;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 8px 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .preset-btn:hover { background: var(--surface); color: var(--text); border-color: var(--border); }
+    .preset-btn.active { background: var(--amber-dim); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .preset-btn:focus-visible,
+    .mode-tab:focus-visible,
+    .lab-pill:focus-visible,
+    button.action:focus-visible,
+    button.ghost:focus-visible,
+    .file-tabs button:focus-visible,
+    .ep-links a:focus-visible,
+    textarea.code-editor:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 1px;
+    }
+
+    .rule-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .rule-chip {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--muted);
+    }
+
+    .ep-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .ep-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .ep-links a.primary { color: var(--amber); }
+    .ep-links a:hover { color: var(--text); text-decoration: underline; }
+
+    .svg-mini {
+      border: 1px solid var(--border);
+      background: #08080A;
+      border-radius: 4px;
+      padding: 4px;
+    }
+    .svg-mini img { width: 100%; height: auto; display: block; border-radius: 2px; }
+
+    /* Main Forensic Canvas */
+    .canvas {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .zone {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      min-width: 0;
+    }
+    .zone:last-child { border-bottom: none; }
+
+    .zone-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+    }
+    .zone-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .zone-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+    .zone-hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* 2-mode switch in Top Source X-Ray Zone */
+    .mode-switch {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--rail);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: 5px;
+    }
+    .mode-tab {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-tab:hover { color: var(--text); }
+    .mode-tab.active {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      min-width: 0;
+    }
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    input {
+      flex: 1 1 160px;
+      min-width: 0;
+      width: 100%;
+      padding: 8px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    input:focus { outline: none; border-color: var(--amber); }
+
+    button.action {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 4px;
+      border: 1px solid var(--amber);
+      background: var(--amber);
+      color: #0B0B0D;
+      cursor: pointer;
+    }
+    button.action:hover { opacity: 0.92; }
+    button.ghost {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.ghost:hover { border-color: var(--border-hi); background: var(--surface-2); }
+    button.safe-btn {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: var(--ok-dim);
+      color: #DCFCE7;
+      font-weight: 600;
+    }
+    button.safe-btn:hover {
+      border-color: var(--ok);
+      background: rgba(34, 197, 94, 0.2);
+    }
+
+    .verdict {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 10px 12px;
+      border-radius: 4px;
+      border-left: 3px solid var(--crit);
+      background: var(--crit-dim);
+      margin-bottom: 8px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .verdict.ok {
+      border-left-color: var(--ok);
+      background: var(--ok-dim);
+      color: #DCFCE7;
+    }
+
+    /* Cryptographic On-Chain Attestation Strip */
+    .attest-strip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      margin-bottom: 8px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .attest-strip.match {
+      border-color: rgba(34, 197, 94, 0.45);
+      border-left: 3px solid var(--ok);
+      background: rgba(34, 197, 94, 0.1);
+      color: #DCFCE7;
+    }
+    .attest-strip.mismatch {
+      border-color: rgba(239, 68, 68, 0.45);
+      border-left: 3px solid var(--crit);
+      background: var(--crit-dim);
+      color: #FEE2E2;
+    }
+
+    /* Interactive 7-Rule Exploit Lab */
+    .lab-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .lab-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .lab-pill:hover {
+      color: var(--text);
+      border-color: var(--border-hi);
+      background: var(--surface-2);
+    }
+    .lab-pill.active {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--amber-dim);
+    }
+    .lab-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .lab-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    textarea.code-editor {
+      width: 100%;
+      min-height: 188px;
+      background: #08080A;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #F4F4F6;
+      line-height: 1.5;
+      resize: vertical;
+      margin-bottom: 10px;
+      tab-size: 4;
+    }
+
+    /* File tabs & code viewer */
+    .file-tabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-top: 10px;
+    }
+    .file-tabs button {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .file-tabs button.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-dim);
+    }
+    pre.code {
+      background: #08080A;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #D4D4DC;
+      overflow: auto;
+      max-height: 250px;
+      white-space: pre;
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+    #source-viewer { display: none; }
+
+    /* Bottom 4-panel forensic split */
+    .forensic-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 1100px) { .forensic-grid { grid-template-columns: 1fr; } }
+    .forensic-col {
+      padding: 18px 22px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      min-width: 0;
+    }
+    .forensic-col:nth-child(2n) { border-right: none; }
+    .forensic-col.wide { grid-column: 1 / -1; border-right: none; }
+    @media (max-width: 1100px) { .forensic-col { border-right: none; } }
+    @media (max-width: 640px) {
+      .toolbar { padding: 8px 14px; }
+      .zone, .forensic-col { padding: 14px; }
+    }
+
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    th.num, td.num { text-align: right; }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand-stack">
+      <div class="tool-brand">
+        <div class="logo-mark">PX</div>
+        <h1>Parallax</h1>
+        <span class="tool-sep">/</span>
+        <span class="tool-sub">Interrealm-v2 Static X-Ray &amp; IAVL Time-Travel Workbench</span>
+      </div>
+      <p class="brand-pitch">Pre-deployment Go/AST security analyzer (CLI, MCP server, and browser WASM), runtime capability guard (<code>p/guard</code>), and cryptographic source-hash registry for Gno v1.8.</p>
+    </div>
+    <div class="header-pills">
+      <div class="engine-pill" id="engine-pill">ENGINE: BOOTING WASM...</div>
+      <div class="height-pill" id="head-height">onyx-1 Height: --</div>
+    </div>
+  </header>
+
+  <div class="workbench">
+    <aside class="sidebar">
+      <div>
+        <div class="sb-label">Target Realm &amp; Package Presets</div>
+        <div class="preset-list">
+          <button type="button" class="preset-btn active" id="pre-cont" data-pkg="gno.land/r/nym-continuum418/continuum" onclick="setPkg('gno.land/r/nym-continuum418/continuum', this)">
+            <span>nym-continuum418/continuum</span><span>DEX</span>
+          </button>
+          <button type="button" class="preset-btn" id="pre-hyp" data-pkg="gno.land/r/nym-hypercycle327/hypercycle" onclick="setPkg('gno.land/r/nym-hypercycle327/hypercycle', this)">
+            <span>nym-hypercycle327/hypercycle</span><span>NET</span>
+          </button>
+          <button type="button" class="preset-btn" id="pre-arena" data-pkg="gno.land/r/nym-continuum418/arena" onclick="setPkg('gno.land/r/nym-continuum418/arena', this)">
+            <span>nym-continuum418/arena</span><span>GRC20</span>
+          </button>
+          <button type="button" class="preset-btn" id="pre-px" data-pkg="gno.land/r/nym-parallax804/parallax" onclick="setPkg('gno.land/r/nym-parallax804/parallax', this)">
+            <span>nym-parallax804/parallax</span><span>REG</span>
+          </button>
+          <button type="button" class="preset-btn" id="pre-guard" data-pkg="gno.land/p/nym-parallax804/guard" onclick="setPkg('gno.land/p/nym-parallax804/guard', this)">
+            <span>p/nym-parallax804/guard</span><span>GUARD</span>
+          </button>
+          <button type="button" class="preset-btn" id="pre-sys" data-pkg="gno.land/r/sys/users" onclick="setPkg('gno.land/r/sys/users', this)">
+            <span>r/sys/users</span><span>SYS</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sb-label">Active Ruleset (7/7)</div>
+        <div class="rule-chips">
+          <span class="rule-chip">CLASS-1AB</span>
+          <span class="rule-chip">CLASS-2-FORGE</span>
+          <span class="rule-chip">CLASS-2-ISCUR</span>
+          <span class="rule-chip">CLASS-3-SEAL</span>
+          <span class="rule-chip">APPLY-NO-ANCHOR</span>
+          <span class="rule-chip">SEC-5.5-PREFIX</span>
+          <span class="rule-chip">LEGACY-STD</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="sb-label">Live On-Chain Endpoints</div>
+        <div class="ep-links">
+          <a class="primary" href="https://onyx.testnets.gno.land/r/nym-parallax804/parallax" target="_blank" rel="noreferrer">gnoweb: r/nym-parallax804/parallax -&gt;</a>
+          <a href="https://onyx.testnets.gno.land/r/nym-parallax804/parallax:trace/1" target="_blank" rel="noreferrer">gnoweb: :trace/1 (Defense) -&gt;</a>
+          <a href="https://onyx.testnets.gno.land/r/nym-parallax804/parallax:trace/2" target="_blank" rel="noreferrer">gnoweb: :trace/2 (Invariants) -&gt;</a>
+          <a href="https://onyx.testnets.gno.land/r/nym-parallax804/parallax:agent" target="_blank" rel="noreferrer">gnoweb: :agent (gnomcp) -&gt;</a>
+          <a href="https://onyx.testnets.gno.land/p/nym-parallax804/guard" target="_blank" rel="noreferrer">gnoweb: p/nym-parallax804/guard -&gt;</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="canvas">
+      <section class="zone">
+        <div class="zone-head">
+          <div class="mode-switch" role="tablist" aria-label="Source X-Ray mode">
+            <button type="button" role="tab" aria-selected="true" class="mode-tab active" id="tab-mode-live" onclick="switchXrayMode('live')">Live Chain Package (vm/qfile)</button>
+            <button type="button" role="tab" aria-selected="false" class="mode-tab" id="tab-mode-lab" onclick="switchXrayMode('lab')">Interactive Exploit Lab (Go/AST Sandbox)</button>
+          </div>
+          <span class="tool-sub" id="scan-status">Booting Go/AST WASM...</span>
+        </div>
+
+        <!-- Mode 1: Live Chain Package (vm/qfile + GetLatestAudit SHA-256 Attestation Match) -->
+        <div id="xray-live-pane">
+          <div class="input-row">
+            <input id="in-pkg" value="gno.land/r/nym-continuum418/continuum" aria-label="Target Gno package path" />
+            <button type="button" id="btn-scan" class="action">Pull &amp; Scan Live</button>
+          </div>
+          <div id="findings-list"><div class="verdict ok">Scanning live onyx-1 source across all 7 Gno v1.8 Interrealm-v2 rules...</div></div>
+          <div id="attestation-strip" class="attest-strip">Verifying cryptographic source_sha256 attestation via vm/qeval GetLatestAudit...</div>
+          <div class="file-tabs" id="file-tabs"></div>
+          <pre class="code" id="source-viewer"></pre>
+        </div>
+
+        <!-- Mode 2: Interactive 7-Rule Exploit Lab (Go/AST WASM Sandbox) -->
+        <div id="xray-lab-pane" style="display:none;">
+          <div class="lab-presets" id="lab-preset-pills"></div>
+          <div class="lab-bar">
+            <span class="tool-sub" id="lab-meta">Inline buffer: exploit.gno | Edit freely or test syntax errors</span>
+            <div class="lab-actions">
+              <button type="button" id="btn-lab-fix" class="ghost safe-btn">Load Safe p/guard Fix</button>
+              <button type="button" id="btn-lab-scan" class="action">Scan Inline Source (Go/AST WASM)</button>
+            </div>
+          </div>
+          <textarea id="lab-editor" class="code-editor" spellcheck="false" aria-label="Editable Gno source code for Exploit Lab"></textarea>
+          <div id="lab-findings"></div>
+        </div>
+      </section>
+
+      <div class="forensic-grid">
+        <section class="forensic-col">
+          <div class="zone-head">
+            <span class="zone-title">IAVL Bank Balance Time-Travel <span class="zone-badge">bank/balances @ -height</span></span>
+          </div>
+          <div class="zone-hint">Continuum Vault #1: 0 -&gt; +100,000 Bootstrap -&gt; +3,707 ClearBatch #1 -&gt; +2,000 Hypercycle Residual -&gt; +5 FlashBridgeCycle Fee</div>
+          <div class="input-row">
+            <input id="in-addr" value="g12wkajez90upcur7tnywl9nt7rs4dth8cdxpjqh" placeholder="g1... address" aria-label="Gno Bech32 address" />
+          </div>
+          <div class="input-row">
+            <input id="in-heights" value="1620228,1620229,1620252,1620262,1620264" placeholder="Heights" aria-label="Comma-separated block heights" />
+            <button type="button" id="btn-iavl" class="ghost">Trace</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Block Height</th><th class="num">Balance (ugnot)</th><th class="num">Delta</th></tr></thead>
+              <tbody id="iavl-rows"><tr><td colspan="3" style="color:var(--muted);">Querying historical IAVL heights...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="forensic-col">
+          <div class="zone-head">
+            <span class="zone-title">Block Execution &amp; Event X-Ray <span class="zone-badge">/block_results</span></span>
+          </div>
+          <div class="input-row">
+            <input id="in-block" type="number" min="1" value="1620264" aria-label="Block height" />
+            <button type="button" id="btn-block" class="ghost">Decode</button>
+          </div>
+          <div class="quick-row">
+            <button type="button" class="ghost" onclick="setBlock(1620264)">FlashBridgeCycle (1620264)</button>
+            <button type="button" class="ghost" onclick="setBlock(1620252)">Market #1 ClearBatch (1620252)</button>
+            <button type="button" class="ghost" onclick="setBlock(1620256)">Market #2 GRC20 ClearBatch (1620256)</button>
+            <button type="button" class="ghost" onclick="setBlock(1620267)">Invariant Probe (1620267)</button>
+          </div>
+          <pre class="code" id="block-out" style="white-space:pre-wrap;margin-top:0;">Decoding block results...</pre>
+        </section>
+
+        <section class="forensic-col">
+          <div class="zone-head">
+            <span class="zone-title">Readonly Expression Runner <span class="zone-badge">vm/qeval</span></span>
+          </div>
+          <div class="input-row">
+            <input id="in-eval" value="PreviewEquilibrium(1)" aria-label="qeval expression" />
+            <button type="button" id="btn-eval" class="action">Run</button>
+          </div>
+          <div class="quick-row" id="eval-quick-btns">
+            <button type="button" class="ghost" onclick="setEval('PreviewEquilibrium(1)')">PreviewEquilibrium(1)</button>
+            <button type="button" class="ghost" onclick="setEval('GetVaultSnapshot(1)')">GetVaultSnapshot(1)</button>
+          </div>
+          <pre class="code" id="eval-out" style="white-space:pre-wrap;margin-top:0;max-height:175px;">Evaluating...</pre>
+        </section>
+
+        <section class="forensic-col">
+          <div class="zone-head">
+            <span class="zone-title">On-Chain Defense Probe SVG <span class="zone-badge">r/nym-parallax804/parallax</span></span>
+            <span class="tool-sub" id="p-status">Syncing...</span>
+          </div>
+          <div class="svg-mini" id="parallax-svg">Loading SVG Call-DAG...</div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./wasm_exec.js"></script>
+  <script>
+    const ONYX_RPC = "https://rpc.onyx.testnets.gno.land:443";
+    const PARALLAX_PKG = "gno.land/r/nym-parallax804/parallax";
+    const cachedSources = {};
+    let wasmEngineActive = false;
+    let currentXrayMode = "live";
+    let activeLabPresetIdx = 0;
+
+    const PRESET_EVAL_MAP = {
+      "gno.land/r/nym-continuum418/continuum": {
+        defaultExpr: "PreviewEquilibrium(1)",
+        quick: [
+          { label: "PreviewEquilibrium(1)", expr: "PreviewEquilibrium(1)" },
+          { label: "GetVaultSnapshot(1)", expr: "GetVaultSnapshot(1)" }
+        ]
+      },
+      "gno.land/r/nym-hypercycle327/hypercycle": {
+        defaultExpr: 'ReserveOf("g1ehjafsyqvj5wda6tf687s54p0q3355029m2tlp")',
+        quick: [
+          { label: 'ReserveOf("g1ehja..2tlp")', expr: 'ReserveOf("g1ehjafsyqvj5wda6tf687s54p0q3355029m2tlp")' }
+        ]
+      },
+      "gno.land/r/nym-continuum418/arena": {
+        defaultExpr: "IsGRC20Bootstrapped()",
+        quick: [
+          { label: "IsGRC20Bootstrapped()", expr: "IsGRC20Bootstrapped()" },
+          { label: "AdminAddress()", expr: "AdminAddress()" }
+        ]
+      },
+      "gno.land/r/nym-parallax804/parallax": {
+        defaultExpr: "GetRegistryStats()",
+        quick: [
+          { label: "GetRegistryStats()", expr: "GetRegistryStats()" },
+          { label: 'GetLatestAudit("continuum")', expr: 'GetLatestAudit("gno.land/r/nym-continuum418/continuum")' },
+          { label: "Admin()", expr: "Admin()" }
+        ]
+      },
+      "gno.land/p/nym-parallax804/guard": {
+        defaultExpr: 'IsHostOrSubRealm("gno.land/r/nym-continuum418/continuum#vault/1","gno.land/r/nym-continuum418/continuum")',
+        quick: [
+          { label: "IsHostOrSubRealm(#vault/1)", expr: 'IsHostOrSubRealm("gno.land/r/nym-continuum418/continuum#vault/1","gno.land/r/nym-continuum418/continuum")' },
+          { label: "IsHostOrSubRealm(_evil)", expr: 'IsHostOrSubRealm("gno.land/r/nym-continuum418/continuum_evil","gno.land/r/nym-continuum418/continuum")' }
+        ]
+      },
+      "gno.land/r/sys/users": {
+        defaultExpr: 'IsNameTaken("nym-continuum418")',
+        quick: [
+          { label: 'IsNameTaken("nym-continuum418")', expr: 'IsNameTaken("nym-continuum418")' },
+          { label: 'ResolveName("nym-parallax804")', expr: 'ResolveName("nym-parallax804")' }
+        ]
+      }
+    };
+
+    const LAB_PRESETS = [
+      {
+        label: "Class 1ab cur-Disclosure",
+        rule: "CLASS-1AB-CUR-DISCLOSURE",
+        vuln: [
+          "package vault",
+          "",
+          "type SettlementHook interface {",
+          "\tOnSettle(cur realm, payout int64) error",
+          "}",
+          "",
+          "func ExecuteHook(cur realm, hook SettlementHook, payout int64) error {",
+          "\treturn hook.OnSettle(cur, payout)",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package vault",
+          "",
+          'import "gno.land/p/nym-parallax804/guard"',
+          "",
+          "type SettlementNotice struct {",
+          "\tCaller address",
+          "\tPayout int64",
+          "}",
+          "",
+          "type SettlementHook interface {",
+          "\tOnSettle(notice SettlementNotice) error",
+          "}",
+          "",
+          "func ExecuteHook(cur realm, hook SettlementHook, payout int64) error {",
+          "\tcaller, err := guard.VerifyLiveCaller(0, cur)",
+          "\tif err != nil {",
+          "\t\tpanic(err)",
+          "\t}",
+          "\treturn hook.OnSettle(SettlementNotice{Caller: caller, Payout: payout})",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Class 2 Forgery",
+        rule: "CLASS-2-DESIGNATION-FORGERY",
+        vuln: [
+          "package treasury",
+          "",
+          "var balances = make(map[address]int64)",
+          "",
+          "func Withdraw(cur realm, caller address, amount int64) {",
+          "\tif balances[caller] < amount {",
+          '\t\tpanic("insufficient balance")',
+          "\t}",
+          "\tbalances[caller] -= amount",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package treasury",
+          "",
+          'import "gno.land/p/nym-parallax804/guard"',
+          "",
+          "var balances = make(map[address]int64)",
+          "",
+          "func Withdraw(cur realm, amount int64) {",
+          "\tactor, err := guard.VerifyLiveCaller(0, cur)",
+          "\tif err != nil {",
+          "\t\tpanic(err)",
+          "\t}",
+          "\tif balances[actor] < amount {",
+          '\t\tpanic("insufficient balance")',
+          "\t}",
+          "\tbalances[actor] -= amount",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Class 2 Missing IsCurrent",
+        rule: "CLASS-2-MISSING-ISCURRENT",
+        vuln: [
+          "package authlib",
+          "",
+          "func AuthorizeVaultSpend(_ int, rlm realm) address {",
+          "\t// Non-crossing realm token may be stale or replayed without rlm.IsCurrent()",
+          "\treturn rlm.Previous().Address()",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package authlib",
+          "",
+          'import "gno.land/p/nym-parallax804/guard"',
+          "",
+          "func AuthorizeVaultSpend(_ int, rlm realm) address {",
+          "\tactor, err := guard.VerifyLiveCaller(0, rlm)",
+          "\tif err != nil {",
+          "\t\tpanic(err)",
+          "\t}",
+          "\treturn actor",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Class 3 Embed Seal Bypass",
+        rule: "CLASS-3-SEAL-EMBED-BYPASS",
+        vuln: [
+          "package token",
+          "",
+          "type CanonicalReceipt interface {",
+          "\tisSealedReceipt()",
+          "\tAmount() int64",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package token",
+          "",
+          "type MintReceipt struct{ amt int64 }",
+          "type BurnReceipt struct{ amt int64 }",
+          "",
+          "func VerifyReceipt(v any) int64 {",
+          "\tswitch r := v.(type) {",
+          "\tcase MintReceipt:",
+          "\t\treturn r.amt",
+          "\tcase BurnReceipt:",
+          "\t\treturn r.amt",
+          "\tdefault:",
+          '\t\tpanic("untrusted receipt type")',
+          "\t}",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Sec 4.4 No-Anchor Callback",
+        rule: "APPLY-CLASS-NO-ANCHOR",
+        vuln: [
+          "package batch",
+          "",
+          "type OrderBook []int64",
+          "",
+          "func (b OrderBook) ForEach(visit func(int64)) {",
+          "\tfor _, px := range b {",
+          "\t\tvisit(px)",
+          "\t}",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package batch",
+          "",
+          "type OrderBook struct {",
+          "\tprices []int64",
+          "}",
+          "",
+          "func (b *OrderBook) ForEach(visit func(int64)) {",
+          "\tfor _, px := range b.prices {",
+          "\t\tvisit(px)",
+          "\t}",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Sec 5.5 Unanchored Sub-Realm",
+        rule: "SEC-5.5-SUBREALM-PREFIX",
+        vuln: [
+          "package router",
+          "",
+          'import "strings"',
+          "",
+          'const hostRealm = "gno.land/r/nym-continuum418/continuum"',
+          "",
+          "func IsTrustedVault(cur realm) bool {",
+          '\t// Vulnerable: matches sibling realm "gno.land/r/nym-continuum418/continuum_evil"',
+          "\treturn strings.HasPrefix(cur.Previous().PkgPath(), hostRealm)",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package router",
+          "",
+          'import "gno.land/p/nym-parallax804/guard"',
+          "",
+          'const hostRealm = "gno.land/r/nym-continuum418/continuum"',
+          "",
+          "func IsTrustedVault(cur realm) bool {",
+          "\tcallerPkg := cur.Previous().PkgPath()",
+          "\treturn guard.IsHostOrSubRealm(callerPkg, hostRealm)",
+          "}"
+        ].join("\n")
+      },
+      {
+        label: "Legacy std Import",
+        rule: "LEGACY-STD-IMPORT",
+        vuln: [
+          "package legacy",
+          "",
+          'import "std"',
+          "",
+          "func CurrentHeight() int64 {",
+          "\treturn std.ChainHeight()",
+          "}"
+        ].join("\n"),
+        safe: [
+          "package legacy",
+          "",
+          'import "chain/runtime"',
+          "",
+          "func CurrentHeight() int64 {",
+          "\treturn runtime.ChainHeight()",
+          "}"
+        ].join("\n")
+      }
+    ];
+
+    function htmlEsc(val) {
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function encodeUtf8Hex(str) {
+      const bytes = new TextEncoder().encode(str);
+      let hex = "0x";
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, "0");
+      }
+      return hex;
+    }
+
+    function decodeUtf8B64(b64) {
+      if (!b64) return "";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    async function queryChainAbci(path, dataStr = "", height = 0) {
+      let url = `${ONYX_RPC}/abci_query?path="${encodeURIComponent(path)}"`;
+      if (dataStr) url += `&data=${encodeUtf8Hex(dataStr)}`;
+      if (height > 0) url += `&height=${height}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status} from RPC`);
+      const json = await res.json();
+      if (json?.error) {
+        throw new Error(json.error.message || JSON.stringify(json.error));
+      }
+      const rb = json?.result?.response?.ResponseBase;
+      if (rb?.Error) {
+        throw new Error(rb.Log || (typeof rb.Error === "string" ? rb.Error : JSON.stringify(rb.Error)));
+      }
+      return rb?.Data ? decodeUtf8B64(rb.Data) : "";
+    }
+
+    // --- Go/AST WebAssembly Bootstrap + Deterministic Fallback SHA-256 & Lexer ---
+
+    async function instantiateParallaxWasm(importObject) {
+      if (typeof WebAssembly.instantiateStreaming === "function") {
+        try {
+          return await WebAssembly.instantiateStreaming(fetch("./parallax.wasm"), importObject);
+        } catch (_) {
+          // Fallback to arrayBuffer when MIME type is not application/wasm
+        }
+      }
+      const res = await fetch("./parallax.wasm");
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading parallax.wasm`);
+      const buf = await res.arrayBuffer();
+      return await WebAssembly.instantiate(buf, importObject);
+    }
+
+    async function bootParallaxWasm() {
+      const pill = document.getElementById("engine-pill");
+      if (typeof Go !== "function" || typeof WebAssembly === "undefined") {
+        pill.textContent = "ENGINE: JS LEXER (FALLBACK)";
+        pill.className = "engine-pill fallback";
+        return false;
+      }
+      try {
+        const go = new Go();
+        const wasmPromise = instantiateParallaxWasm(go.importObject);
+        const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error("wasm boot timeout")), 4000));
+        const result = await Promise.race([wasmPromise, timeoutPromise]);
+        go.run(result.instance);
+        const deadline = performance.now() + 1500;
+        while (!window.__parallaxWasmReady && performance.now() < deadline) {
+          await new Promise(r => setTimeout(r, 10));
+        }
+        if (window.__parallaxWasmReady && typeof window.__parallaxAnalyzeJSON === "function") {
+          wasmEngineActive = true;
+          pill.textContent = "ENGINE: GO/AST WASM (LIVE)";
+          pill.className = "engine-pill live";
+          return true;
+        }
+      } catch (_) {
+        // Fallback cleanly when opened over file:// protocol without an HTTP server
+      }
+      pill.textContent = "ENGINE: JS LEXER (FALLBACK)";
+      pill.className = "engine-pill fallback";
+      return false;
+    }
+
+    // Compact pure-JS SHA-256 so file:// fallback still computes exact parallax-gno-v1 digests
+    function sha256HexBytes(msgBytes) {
+      const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+      let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+      const bitLen = msgBytes.length * 8;
+      const padLen = ((msgBytes.length + 9 + 63) & ~63);
+      const buf = new Uint8Array(padLen);
+      buf.set(msgBytes);
+      buf[msgBytes.length] = 0x80;
+      const dv = new DataView(buf.buffer);
+      dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+      dv.setUint32(padLen - 4, bitLen >>> 0, false);
+      const W = new Uint32Array(64);
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+      for (let off = 0; off < padLen; off += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+          const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+          W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+          const ch = (e & f) ^ (~e & g);
+          const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+      }
+      return [h0, h1, h2, h3, h4, h5, h6, h7].map(v => v.toString(16).padStart(8, "0")).join("");
+    }
+
+    function computeFallbackPackageSha256(units) {
+      const cloned = [];
+      for (const u of units) {
+        if (!u.src || !u.src.trim()) continue;
+        const normName = String(u.name || "").trim().replace(/\\/g, "/");
+        if (!normName) continue;
+        const parts = normName.split("/").filter(Boolean);
+        const base = parts.length ? parts[parts.length - 1] : "";
+        if (!base || base === "." || base.endsWith("_test.gno")) continue;
+        cloned.push({ base, src: u.src.replace(/\r\n/g, "\n") });
+      }
+      cloned.sort((a, b) => {
+        if (a.base !== b.base) return a.base < b.base ? -1 : 1;
+        if (a.src !== b.src) return a.src < b.src ? -1 : 1;
+        return 0;
+      });
+      let preimage = "parallax-gno-v1\n";
+      for (const item of cloned) {
+        preimage += item.base + "\x00" + item.src + "\x00";
+      }
+      return sha256HexBytes(new TextEncoder().encode(preimage));
+    }
+
+    function analyzeSourceUnits(units) {
+      const t0 = performance.now();
+      if (wasmEngineActive && window.__parallaxWasmReady && typeof window.__parallaxAnalyzeJSON === "function") {
+        const raw = window.__parallaxAnalyzeJSON(JSON.stringify(units));
+        const parsed = JSON.parse(raw);
+        const elapsedMs = (performance.now() - t0).toFixed(2);
+        return {
+          engine: "Go/AST WASM",
+          passed: Boolean(parsed.passed),
+          sourceSha256: parsed.source_sha256 || "",
+          findings: Array.isArray(parsed.findings) ? parsed.findings : [],
+          error: parsed.error || "",
+          elapsedMs
+        };
+      }
+
+      const sharedNoAnchor = new Set();
+      for (const u of units) {
+        collectNoAnchorTypes(u.src, sharedNoAnchor);
+      }
+      let findings = [];
+      for (const u of units) {
+        findings = findings.concat(scanSourceText(u.name || "inline.gno", u.src, sharedNoAnchor));
+      }
+      const sha = computeFallbackPackageSha256(units);
+      const elapsedMs = (performance.now() - t0).toFixed(2);
+      return {
+        engine: "JS Lexer Fallback",
+        passed: findings.length === 0,
+        sourceSha256: sha,
+        findings,
+        error: "",
+        elapsedMs
+      };
+    }
+
+    function parseLatestAuditTuple(raw) {
+      const lines = String(raw || "")
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (lines.length < 6) return null;
+      const mId = /^\((\d+)\s+uint64\)$/.exec(lines[0]);
+      const mAddr = /^\("([^"]*)"\s+string\)$/.exec(lines[1]);
+      const mSha = /^\("([^"]*)"\s+string\)$/.exec(lines[2]);
+      const mFind = /^\((-?\d+)\s+int\)$/.exec(lines[3]);
+      const mVer = /^\((true|false)\s+bool\)$/.exec(lines[4]);
+      const mHeight = /^\((-?\d+)\s+int64\)$/.exec(lines[5]);
+      if (!mId || !mAddr || !mSha || !mFind || !mVer || !mHeight) return null;
+      return {
+        id: Number(mId[1]),
+        targetAddr: mAddr[1],
+        onChainSha: mSha[1],
+        findings: Number(mFind[1]),
+        verified: mVer[1] === "true",
+        height: Number(mHeight[1])
+      };
+    }
+
+    function switchXrayMode(mode) {
+      currentXrayMode = mode === "lab" ? "lab" : "live";
+      const isLive = currentXrayMode === "live";
+      document.getElementById("xray-live-pane").style.display = isLive ? "block" : "none";
+      document.getElementById("xray-lab-pane").style.display = isLive ? "none" : "block";
+      const tLive = document.getElementById("tab-mode-live");
+      const tLab = document.getElementById("tab-mode-lab");
+      tLive.classList.toggle("active", isLive);
+      tLab.classList.toggle("active", !isLive);
+      tLive.setAttribute("aria-selected", String(isLive));
+      tLab.setAttribute("aria-selected", String(!isLive));
+      if (!isLive) {
+        scanInlineExploit();
+      }
+    }
+
+    function renderLabPresets() {
+      const wrap = document.getElementById("lab-preset-pills");
+      wrap.innerHTML = LAB_PRESETS
+        .map((p, idx) => `<button type="button" class="lab-pill${idx === activeLabPresetIdx ? " active" : ""}" data-lidx="${idx}">${htmlEsc(p.label)}</button>`)
+        .join("");
+      wrap.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => selectLabPreset(Number(btn.dataset.lidx)));
+      });
+    }
+
+    function selectLabPreset(idx) {
+      if (idx < 0 || idx >= LAB_PRESETS.length) return;
+      activeLabPresetIdx = idx;
+      document.querySelectorAll("#lab-preset-pills .lab-pill").forEach((b, i) => b.classList.toggle("active", i === idx));
+      const p = LAB_PRESETS[idx];
+      document.getElementById("lab-editor").value = p.vuln;
+      document.getElementById("lab-meta").textContent = `Preset: ${p.label} (${p.rule}) | Click "Load Safe p/guard Fix" to remediate`;
+      scanInlineExploit();
+    }
+
+    function loadSafeLabFix() {
+      const p = LAB_PRESETS[activeLabPresetIdx];
+      if (!p) return;
+      document.getElementById("lab-editor").value = p.safe;
+      document.getElementById("lab-meta").textContent = `Remediated: ${p.label} -> Gno v1.8 + p/nym-parallax804/guard safe pattern`;
+      scanInlineExploit();
+    }
+
+    function scanInlineExploit() {
+      const src = document.getElementById("lab-editor").value;
+      const out = document.getElementById("lab-findings");
+      const st = document.getElementById("scan-status");
+      const res = analyzeSourceUnits([{ name: "exploit.gno", src }]);
+
+      if (res.error) {
+        st.textContent = `${res.engine} | Syntax error (${res.elapsedMs} ms)`;
+        out.innerHTML = `<div class="verdict">[SYNTAX ERROR] go/parser (${htmlEsc(res.error)})</div>`;
+        return;
+      }
+
+      st.textContent = `${res.engine} | ${res.findings.length} finding${res.findings.length === 1 ? "" : "s"} (${res.elapsedMs} ms)`;
+      if (res.findings.length === 0) {
+        out.innerHTML =
+          `<div class="verdict ok">PASS (7/7 rules): 0 Interrealm-v2 findings in <code>exploit.gno</code> (${htmlEsc(res.elapsedMs)} ms).</div>` +
+          `<div class="attest-strip match">ENGINE: ${htmlEsc(res.engine)} | Canonical source_sha256: ${htmlEsc(res.sourceSha256)}</div>`;
+      } else {
+        const cards = res.findings
+          .map(f => `<div class="verdict">[${htmlEsc(f.severity)}] ${htmlEsc(f.rule)} (${htmlEsc(f.file)}:${f.line}): ${htmlEsc(f.detail)}</div>`)
+          .join("");
+        out.innerHTML =
+          cards +
+          `<div class="attest-strip">ENGINE: ${htmlEsc(res.engine)} (${htmlEsc(res.elapsedMs)} ms) | Computed source_sha256: ${htmlEsc(res.sourceSha256)}</div>`;
+      }
+    }
+
+    function renderQuickEvalButtons(pkgPath) {
+      const wrap = document.getElementById("eval-quick-btns");
+      const cfg = PRESET_EVAL_MAP[pkgPath];
+      if (!cfg || !cfg.quick.length) {
+        wrap.innerHTML = "";
+        return;
+      }
+      wrap.innerHTML = cfg.quick
+        .map((q, i) => `<button type="button" class="ghost" data-qidx="${i}">${htmlEsc(q.label)}</button>`)
+        .join("");
+      wrap.querySelectorAll("button").forEach(btn => {
+        const item = cfg.quick[Number(btn.dataset.qidx)];
+        btn.addEventListener("click", () => setEval(item.expr));
+      });
+    }
+
+    function setPkg(pkgPath, btn) {
+      document.getElementById("in-pkg").value = pkgPath;
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (currentXrayMode !== "live") {
+        switchXrayMode("live");
+      }
+      const cfg = PRESET_EVAL_MAP[pkgPath];
+      if (cfg) {
+        document.getElementById("in-eval").value = cfg.defaultExpr;
+      }
+      renderQuickEvalButtons(pkgPath);
+      scanPackage();
+      runEval();
+    }
+
+    function setBlock(h) {
+      document.getElementById("in-block").value = String(h);
+      decodeBlock();
+    }
+
+    function setEval(expr) {
+      document.getElementById("in-eval").value = expr;
+      runEval();
+    }
+
+    // --- Deterministic Gno Lexer + Balanced-Brace/Paren Fallback Scanner (file:// only) ---
+
+    function lexSanitizeGno(src) {
+      const n = src.length;
+      const noCommentsArr = new Array(n);
+      const maskedArr = new Array(n);
+      const lineStarts = [0];
+      let state = 0;
+
+      for (let i = 0; i < n; i++) {
+        const ch = src[i];
+        if (ch === "\n") lineStarts.push(i + 1);
+        const next = i + 1 < n ? src[i + 1] : "";
+
+        if (state === 0) {
+          if (ch === "/" && next === "/") {
+            noCommentsArr[i] = " ";
+            maskedArr[i] = " ";
+            noCommentsArr[i + 1] = " ";
+            maskedArr[i + 1] = " ";
+            i++;
+            state = 1;
+          } else if (ch === "/" && next === "*") {
+            noCommentsArr[i] = " ";
+            maskedArr[i] = " ";
+            noCommentsArr[i + 1] = " ";
+            maskedArr[i + 1] = " ";
+            i++;
+            state = 2;
+          } else if (ch === '"') {
+            noCommentsArr[i] = '"';
+            maskedArr[i] = '"';
+            state = 3;
+          } else if (ch === "`") {
+            noCommentsArr[i] = "`";
+            maskedArr[i] = "`";
+            state = 4;
+          } else if (ch === "'") {
+            noCommentsArr[i] = "'";
+            maskedArr[i] = "'";
+            state = 5;
+          } else {
+            const norm = ch === "\r" ? " " : ch;
+            noCommentsArr[i] = norm;
+            maskedArr[i] = norm;
+          }
+        } else if (state === 1) {
+          if (ch === "\n") {
+            noCommentsArr[i] = "\n";
+            maskedArr[i] = "\n";
+            state = 0;
+          } else {
+            noCommentsArr[i] = " ";
+            maskedArr[i] = " ";
+          }
+        } else if (state === 2) {
+          if (ch === "*" && next === "/") {
+            noCommentsArr[i] = " ";
+            maskedArr[i] = " ";
+            noCommentsArr[i + 1] = " ";
+            maskedArr[i + 1] = " ";
+            i++;
+            state = 0;
+          } else if (ch === "\n") {
+            noCommentsArr[i] = "\n";
+            maskedArr[i] = "\n";
+          } else {
+            noCommentsArr[i] = " ";
+            maskedArr[i] = " ";
+          }
+        } else if (state === 3) {
+          if (ch === "\\" && i + 1 < n) {
+            noCommentsArr[i] = ch;
+            maskedArr[i] = " ";
+            if (next === "\n") lineStarts.push(i + 2);
+            noCommentsArr[i + 1] = next === "\r" ? " " : next;
+            maskedArr[i + 1] = next === "\n" ? "\n" : " ";
+            i++;
+          } else if (ch === '"') {
+            noCommentsArr[i] = '"';
+            maskedArr[i] = '"';
+            state = 0;
+          } else if (ch === "\n") {
+            noCommentsArr[i] = "\n";
+            maskedArr[i] = "\n";
+            state = 0;
+          } else {
+            noCommentsArr[i] = ch === "\r" ? " " : ch;
+            maskedArr[i] = " ";
+          }
+        } else if (state === 4) {
+          if (ch === "`") {
+            noCommentsArr[i] = "`";
+            maskedArr[i] = "`";
+            state = 0;
+          } else if (ch === "\n") {
+            noCommentsArr[i] = "\n";
+            maskedArr[i] = "\n";
+          } else {
+            noCommentsArr[i] = ch === "\r" ? " " : ch;
+            maskedArr[i] = " ";
+          }
+        } else if (state === 5) {
+          if (ch === "\\" && i + 1 < n) {
+            noCommentsArr[i] = ch;
+            maskedArr[i] = " ";
+            if (next === "\n") lineStarts.push(i + 2);
+            noCommentsArr[i + 1] = next === "\r" ? " " : next;
+            maskedArr[i + 1] = next === "\n" ? "\n" : " ";
+            i++;
+          } else if (ch === "'") {
+            noCommentsArr[i] = "'";
+            maskedArr[i] = "'";
+            state = 0;
+          } else if (ch === "\n") {
+            noCommentsArr[i] = "\n";
+            maskedArr[i] = "\n";
+            state = 0;
+          } else {
+            noCommentsArr[i] = ch === "\r" ? " " : ch;
+            maskedArr[i] = " ";
+          }
+        }
+      }
+
+      function lineAt(offset) {
+        let lo = 0;
+        let hi = lineStarts.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (lineStarts[mid] <= offset) lo = mid + 1;
+          else hi = mid - 1;
+        }
+        return hi + 1;
+      }
+
+      return {
+        noComments: noCommentsArr.join(""),
+        masked: maskedArr.join(""),
+        lineAt
+      };
+    }
+
+    function findBalanced(masked, openIdx, openCh, closeCh) {
+      if (openIdx < 0 || openIdx >= masked.length || masked[openIdx] !== openCh) return -1;
+      let depth = 0;
+      for (let i = openIdx; i < masked.length; i++) {
+        const c = masked[i];
+        if (c === openCh) depth++;
+        else if (c === closeCh) {
+          depth--;
+          if (depth === 0) return i;
+        }
+      }
+      return -1;
+    }
+
+    function splitTopLevel(masked, start, end, isSep) {
+      const parts = [];
+      let p = 0, b = 0, c = 0;
+      let segStart = start;
+      for (let i = start; i < end; i++) {
+        const ch = masked[i];
+        if (ch === "(") p++;
+        else if (ch === ")" && p > 0) p--;
+        else if (ch === "[") b++;
+        else if (ch === "]" && b > 0) b--;
+        else if (ch === "{") c++;
+        else if (ch === "}" && c > 0) c--;
+        else if (p === 0 && b === 0 && c === 0 && isSep(ch)) {
+          parts.push({ start: segStart, end: i });
+          segStart = i + 1;
+        }
+      }
+      parts.push({ start: segStart, end });
+      return parts;
+    }
+
+    const GO_TYPE_KEYWORDS = new Set(["struct", "interface", "func", "map", "chan"]);
+
+    function parseParamFields(masked, openParen, closeParen) {
+      const rawSegs = splitTopLevel(masked, openParen + 1, closeParen, ch => ch === ",");
+      const segs = [];
+      for (const rs of rawSegs) {
+        let s = rs.start;
+        let e = rs.end;
+        while (s < e && /\s/.test(masked[s])) s++;
+        while (e > s && /\s/.test(masked[e - 1])) e--;
+        if (s >= e) continue;
+        const text = masked.slice(s, e);
+        const m = /^([A-Za-z_]\w*)\s+([\s\S]+)$/.exec(text);
+        if (m && !GO_TYPE_KEYWORDS.has(m[1]) && !m[2].startsWith(".")) {
+          segs.push({ isNameType: true, paramName: m[1], typeStr: m[2].trim(), trimStart: s, raw: text });
+        } else {
+          segs.push({ isNameType: false, paramName: "", typeStr: text, trimStart: s, raw: text });
+        }
+      }
+      if (!segs.length) return [];
+      const hasNamed = segs.some(x => x.isNameType);
+      if (!hasNamed) {
+        return segs.map(x => ({ names: [], type: x.raw }));
+      }
+      const fields = [];
+      let pendingNames = [];
+      for (const x of segs) {
+        if (x.isNameType) {
+          pendingNames.push({ name: x.paramName, pos: x.trimStart });
+          fields.push({ names: pendingNames, type: x.typeStr });
+          pendingNames = [];
+        } else {
+          pendingNames.push({ name: x.raw, pos: x.trimStart });
+        }
+      }
+      return fields;
+    }
+
+    function recordTypeSpec(specText, noAnchorTypes) {
+      const trimmed = specText.trim();
+      if (!trimmed) return;
+      const m = /^([A-Za-z_]\w*)\s*(?:=\s*)?([\s\S]+)$/.exec(trimmed);
+      if (!m) return;
+      const typeName = m[1];
+      const rhs = m[2].trim();
+      if (
+        rhs.startsWith("[") ||
+        /^map\s*\[/.test(rhs) ||
+        /^func\s*\(/.test(rhs) ||
+        (/^[A-Za-z_]\w*$/.test(rhs) && !GO_TYPE_KEYWORDS.has(rhs))
+      ) {
+        noAnchorTypes.add(typeName);
+      }
+    }
+
+    function skipWs(str, idx) {
+      while (idx < str.length && /\s/.test(str[idx])) idx++;
+      return idx;
+    }
+
+    function findDeclEnd(masked, startIdx) {
+      let p = 0, b = 0, c = 0;
+      for (let i = startIdx; i < masked.length; i++) {
+        const ch = masked[i];
+        if (ch === "(") p++;
+        else if (ch === ")" && p > 0) p--;
+        else if (ch === "[") b++;
+        else if (ch === "]" && b > 0) b--;
+        else if (ch === "{") c++;
+        else if (ch === "}" && c > 0) c--;
+        else if (p === 0 && b === 0 && c === 0 && (ch === "\n" || ch === ";")) {
+          return i;
+        }
+      }
+      return masked.length;
+    }
+
+    function collectNoAnchorTypes(src, noAnchorTypes) {
+      const { masked } = lexSanitizeGno(src);
+      let p = 0, b = 0, c = 0;
+      for (let i = 0; i < masked.length; i++) {
+        const ch = masked[i];
+        if (ch === "(") { p++; continue; }
+        if (ch === ")") { if (p > 0) p--; continue; }
+        if (ch === "[") { b++; continue; }
+        if (ch === "]") { if (b > 0) b--; continue; }
+        if (ch === "{") { c++; continue; }
+        if (ch === "}") { if (c > 0) c--; continue; }
+
+        if (p === 0 && b === 0 && c === 0 && (i === 0 || !/\w/.test(masked[i - 1]))) {
+          if (masked.startsWith("type", i) && (i + 4 >= masked.length || !/\w/.test(masked[i + 4]))) {
+            const j = skipWs(masked, i + 4);
+            if (masked[j] === "(") {
+              const closeP = findBalanced(masked, j, "(", ")");
+              if (closeP > j) {
+                const specs = splitTopLevel(masked, j + 1, closeP, x => x === "\n" || x === ";");
+                for (const sp of specs) {
+                  recordTypeSpec(masked.slice(sp.start, sp.end), noAnchorTypes);
+                }
+                i = closeP;
+              }
+            } else {
+              const declEnd = findDeclEnd(masked, j);
+              recordTypeSpec(masked.slice(j, declEnd), noAnchorTypes);
+              i = declEnd;
+            }
+          }
+        }
+      }
+    }
+
+    function extractRecvBaseIdent(recvStr) {
+      const cleaned = recvStr.replace(/\[[\s\S]*\]/, "").trim();
+      const m = /([A-Za-z_]\w*)\s*$/.exec(cleaned);
+      return m ? m[1] : "";
+    }
+
+    function findFuncBodyOpen(masked, afterParamsIdx) {
+      let k = afterParamsIdx;
+      while (k < masked.length) {
+        while (k < masked.length && (masked[k] === " " || masked[k] === "\t")) k++;
+        if (k >= masked.length) return -1;
+        const ch = masked[k];
+        if (ch === "\n" || ch === ";") return -1;
+        if (ch === "{") return k;
+        if (ch === "(") {
+          const cp = findBalanced(masked, k, "(", ")");
+          if (cp < 0) return -1;
+          k = cp + 1;
+          continue;
+        }
+        if (ch === "[") {
+          const cb = findBalanced(masked, k, "[", "]");
+          if (cb < 0) return -1;
+          k = cb + 1;
+          continue;
+        }
+        const kw = /^(struct|interface)\b/.exec(masked.slice(k));
+        if (kw) {
+          const bIdx = skipWs(masked, k + kw[0].length);
+          if (masked[bIdx] === "{") {
+            const cb = findBalanced(masked, bIdx, "{", "}");
+            if (cb < 0) return -1;
+            k = cb + 1;
+            continue;
+          }
+        }
+        k++;
+      }
+      return -1;
+    }
+
+    function scanSourceText(fname, src, sharedNoAnchor = null) {
+      const issues = [];
+      const noAnchorTypes = sharedNoAnchor || new Set();
+      if (!sharedNoAnchor) collectNoAnchorTypes(src, noAnchorTypes);
+
+      const { noComments, masked, lineAt } = lexSanitizeGno(src);
+
+      let p = 0, b = 0, c = 0;
+      for (let i = 0; i < masked.length; i++) {
+        const ch = masked[i];
+        if (ch === "(") { p++; continue; }
+        if (ch === ")") { if (p > 0) p--; continue; }
+        if (ch === "[") { b++; continue; }
+        if (ch === "]") { if (b > 0) b--; continue; }
+        if (ch === "{") { c++; continue; }
+        if (ch === "}") { if (c > 0) c--; continue; }
+
+        if (p !== 0 || b !== 0 || c !== 0 || (i > 0 && /\w/.test(masked[i - 1]))) continue;
+
+        if (masked.startsWith("import", i) && (i + 6 >= masked.length || !/\w/.test(masked[i + 6]))) {
+          const j = skipWs(masked, i + 6);
+          if (masked[j] === "(") {
+            const closeP = findBalanced(masked, j, "(", ")");
+            if (closeP > j) {
+              const blockRaw = noComments.slice(j + 1, closeP);
+              const litRe = /("(?:\\.|[^"\\])*"|`[^`]*`)/g;
+              let lm;
+              while ((lm = litRe.exec(blockRaw)) !== null) {
+                if (lm[0].slice(1, -1) === "std") {
+                  issues.push({
+                    rule: "LEGACY-STD-IMPORT",
+                    severity: "MEDIUM",
+                    file: fname,
+                    line: lineAt(j + 1 + lm.index),
+                    detail: 'imports deprecated "std" package instead of Gno v1.8 "chain", "chain/banker", "chain/runtime"'
+                  });
+                }
+              }
+              i = closeP;
+            }
+          } else {
+            const stmtEnd = findDeclEnd(masked, j);
+            const stmtRaw = noComments.slice(j, stmtEnd);
+            const lm = /("(?:\\.|[^"\\])*"|`[^`]*`)/.exec(stmtRaw);
+            if (lm && lm[0].slice(1, -1) === "std") {
+              issues.push({
+                rule: "LEGACY-STD-IMPORT",
+                severity: "MEDIUM",
+                file: fname,
+                line: lineAt(j + lm.index),
+                detail: 'imports deprecated "std" package instead of Gno v1.8 "chain", "chain/banker", "chain/runtime"'
+              });
+            }
+            i = stmtEnd;
+          }
+          continue;
+        }
+
+        if (masked.startsWith("func", i) && (i + 4 >= masked.length || !/\w/.test(masked[i + 4]))) {
+          const funcPos = i;
+          let j = skipWs(masked, i + 4);
+          let recvStr = null;
+          if (masked[j] === "(") {
+            const recvClose = findBalanced(masked, j, "(", ")");
+            if (recvClose < 0) continue;
+            recvStr = masked.slice(j + 1, recvClose);
+            j = skipWs(masked, recvClose + 1);
+          }
+          const fnMatch = /^([A-Za-z_]\w*)/.exec(masked.slice(j));
+          if (!fnMatch) continue;
+          const fnName = fnMatch[1];
+          j = skipWs(masked, j + fnName.length);
+          if (masked[j] === "[") {
+            const tpClose = findBalanced(masked, j, "[", "]");
+            if (tpClose < 0) continue;
+            j = skipWs(masked, tpClose + 1);
+          }
+          if (masked[j] !== "(") continue;
+          const paramOpen = j;
+          const paramClose = findBalanced(masked, paramOpen, "(", ")");
+          if (paramClose < 0) continue;
+
+          const bodyOpen = findFuncBodyOpen(masked, paramClose + 1);
+          if (bodyOpen < 0) {
+            i = paramClose;
+            continue;
+          }
+          const bodyClose = findBalanced(masked, bodyOpen, "{", "}");
+          if (bodyClose < 0) continue;
+
+          const fields = parseParamFields(masked, paramOpen, paramClose);
+          const bodyMasked = masked.slice(bodyOpen + 1, bodyClose);
+          const isExportedFn = /^[A-Z]/.test(fnName);
+
+          if (recvStr !== null && isExportedFn) {
+            const recvType = extractRecvBaseIdent(recvStr);
+            if (recvType && noAnchorTypes.has(recvType)) {
+              const cbNames = [];
+              for (const f of fields) {
+                if (/^func\s*\(/.test(f.type)) {
+                  for (const nm of f.names) {
+                    if (nm.name && nm.name !== "_") cbNames.push(nm.name);
+                  }
+                }
+              }
+              if (cbNames.length > 0) {
+                const invoked = cbNames.some(cb => {
+                  const esc = cb.replace(/\$/g, "\\$");
+                  return new RegExp("(?:^|[^.\\w])" + esc + "\\s*\\(").test(bodyMasked);
+                });
+                if (invoked) {
+                  issues.push({
+                    rule: "APPLY-CLASS-NO-ANCHOR",
+                    severity: "HIGH",
+                    file: fname,
+                    line: lineAt(funcPos),
+                    detail: `method (${recvType}).${fnName} invokes a callback on a no-anchor receiver (gno-interrealm-v2 sec 4.4 authority laundering)`
+                  });
+                }
+              }
+            }
+          }
+
+          let isFirstRealm = false;
+          const nonFirstRealmNames = [];
+          fields.forEach((field, idx) => {
+            if (field.type === "realm") {
+              if (idx === 0) {
+                isFirstRealm = true;
+              } else {
+                for (const nm of field.names) {
+                  if (nm.name && nm.name !== "_") nonFirstRealmNames.push(nm.name);
+                }
+              }
+            }
+            if (isFirstRealm && isExportedFn && idx > 0) {
+              for (const nm of field.names) {
+                const low = nm.name.toLowerCase();
+                if (low === "caller" || low === "sender" || low === "calleraddr") {
+                  issues.push({
+                    rule: "CLASS-2-DESIGNATION-FORGERY",
+                    severity: "HIGH",
+                    file: fname,
+                    line: lineAt(nm.pos),
+                    detail: `exported crossing func ${fnName} takes identity param "${nm.name}"; derive caller from cur.Previous().Address()`
+                  });
+                }
+              }
+            }
+          });
+
+          for (const rlmName of nonFirstRealmNames) {
+            const esc = rlmName.replace(/\$/g, "\\$");
+            const hasIsCurrent = new RegExp("(?:^|[^.\\w])" + esc + "\\s*\\.\\s*IsCurrent\\b").test(bodyMasked);
+            const readsIdentity = new RegExp("(?:^|[^.\\w])" + esc + "\\s*\\.\\s*(?:Address|PkgPath|Previous)\\b").test(bodyMasked);
+            if (readsIdentity && !hasIsCurrent) {
+              issues.push({
+                rule: "CLASS-2-MISSING-ISCURRENT",
+                severity: "CRITICAL",
+                file: fname,
+                line: lineAt(funcPos),
+                detail: `func ${fnName} reads identity from non-crossing realm "${rlmName}" without guarding ${rlmName}.IsCurrent()`
+              });
+            }
+          }
+
+          i = bodyClose;
+        }
+      }
+
+      const ifaceRe = /\binterface\s*\{/g;
+      let im;
+      while ((im = ifaceRe.exec(masked)) !== null) {
+        const openBrace = im.index + im[0].length - 1;
+        const closeBrace = findBalanced(masked, openBrace, "{", "}");
+        if (closeBrace < 0) continue;
+        const entries = splitTopLevel(masked, openBrace + 1, closeBrace, x => x === "\n" || x === ";");
+        for (const ent of entries) {
+          const mPos = skipWs(masked, ent.start);
+          if (mPos >= ent.end) continue;
+          const mm = /^([A-Za-z_]\w*)\s*\(/.exec(masked.slice(mPos, ent.end));
+          if (!mm) continue;
+          const mName = mm[1];
+          if (mName === "interface" || mName === "func") continue;
+          const pOpen = mPos + mm[0].length - 1;
+          const pClose = findBalanced(masked, pOpen, "(", ")");
+          if (pClose < 0 || pClose > closeBrace) continue;
+          const mFields = parseParamFields(masked, pOpen, pClose);
+
+          if (mFields.some(f => f.type === "realm")) {
+            issues.push({
+              rule: "CLASS-1AB-CUR-DISCLOSURE",
+              severity: "CRITICAL",
+              file: fname,
+              line: lineAt(mPos),
+              detail: "interface method accepts a `realm` capability token (allows hostile impl to impersonate realm or caller)"
+            });
+          }
+          if (/^[a-z_]/.test(mName) && mFields.length === 0) {
+            issues.push({
+              rule: "CLASS-3-SEAL-EMBED-BYPASS",
+              severity: "HIGH",
+              file: fname,
+              line: lineAt(mPos),
+              detail: `unexported marker method "${mName}" is bypassable via struct embedding in Gno; use a nominal concrete-type switch`
+            });
+          }
+        }
+      }
+
+      const hpRe = /(?:[A-Za-z_]\w*\s*)?\.\s*HasPrefix\s*\(/g;
+      let hm;
+      while ((hm = hpRe.exec(masked)) !== null) {
+        const callPos = hm.index;
+        const pOpen = hm.index + hm[0].length - 1;
+        const pClose = findBalanced(masked, pOpen, "(", ")");
+        if (pClose < 0) continue;
+        const args = splitTopLevel(masked, pOpen + 1, pClose, x => x === ",");
+        if (args.length === 2) {
+          const arg0Code = masked.slice(args[0].start, args[0].end);
+          const arg1Raw = noComments.slice(args[1].start, args[1].end);
+          if (arg0Code.toLowerCase().includes("pkgpath") && !arg1Raw.includes("#")) {
+            issues.push({
+              rule: "SEC-5.5-SUBREALM-PREFIX",
+              severity: "HIGH",
+              file: fname,
+              line: lineAt(callPos),
+              detail: 'strings.HasPrefix on pkgPath without "#" anchor matches sibling packages; use p == host || strings.HasPrefix(p, host+"#")'
+            });
+          }
+        }
+      }
+
+      issues.sort((a, b) => a.line - b.line);
+      return issues;
+    }
+
+    function showSourceFile(fname) {
+      const viewer = document.getElementById("source-viewer");
+      document.querySelectorAll("#file-tabs button").forEach(b => b.classList.toggle("active", b.dataset.file === fname));
+      const src = cachedSources[fname];
+      if (!src) { viewer.style.display = "none"; return; }
+      viewer.textContent = src.split("\n").map((l, i) => `${String(i + 1).padStart(4, " ")} | ${l}`).join("\n");
+      viewer.style.display = "block";
+    }
+
+    async function scanPackage() {
+      const pkg = document.getElementById("in-pkg").value.trim().replace(/\/+$/, "");
+      const st = document.getElementById("scan-status");
+      const box = document.getElementById("findings-list");
+      const attestEl = document.getElementById("attestation-strip");
+      const tabsEl = document.getElementById("file-tabs");
+      const viewer = document.getElementById("source-viewer");
+      if (!pkg) {
+        st.textContent = "Validation error";
+        box.innerHTML = `<div class="verdict">Enter a valid Gno package path (for example <code>gno.land/r/nym-continuum418/continuum</code>).</div>`;
+        attestEl.className = "attest-strip";
+        attestEl.textContent = "Waiting for valid package path...";
+        return;
+      }
+      st.textContent = "Pulling vm/qfile + GetLatestAudit...";
+      tabsEl.innerHTML = "";
+      viewer.style.display = "none";
+      attestEl.className = "attest-strip";
+      attestEl.textContent = `Querying ${PARALLAX_PKG}.GetLatestAudit("${pkg}")...`;
+      Object.keys(cachedSources).forEach(k => delete cachedSources[k]);
+
+      try {
+        const [list, auditRaw] = await Promise.all([
+          queryChainAbci("vm/qfile", pkg),
+          queryChainAbci("vm/qeval", `${PARALLAX_PKG}.GetLatestAudit(${JSON.stringify(pkg)})`).catch(() => "")
+        ]);
+        const files = list.split("\n").map(s => s.trim()).filter(f => f.endsWith(".gno") && !f.endsWith("_test.gno"));
+        if (!files.length) {
+          throw new Error(`No non-test .gno files returned for ${pkg}`);
+        }
+        const fetched = await Promise.all(files.map(async f => ({
+          name: f,
+          src: await queryChainAbci("vm/qfile", `${pkg}/${f}`)
+        })));
+        for (const item of fetched) {
+          cachedSources[item.name] = item.src;
+        }
+
+        const analysis = analyzeSourceUnits(fetched);
+        if (analysis.error) {
+          st.textContent = `${analysis.engine} | Parse error`;
+          box.innerHTML = `<div class="verdict">[PARSE ERROR] ${htmlEsc(analysis.error)}</div>`;
+          return;
+        }
+
+        const findings = analysis.findings;
+        st.textContent = `${analysis.engine} | ${files.length} .gno files | ${findings.length} findings (${analysis.elapsedMs} ms)`;
+        if (findings.length === 0) {
+          box.innerHTML = `<div class="verdict ok">PASS (7/7 rules): 0 Interrealm-v2 findings across ${files.length} live .gno files in <code>${htmlEsc(pkg)}</code> | Computed SHA-256: <code>${htmlEsc(analysis.sourceSha256)}</code></div>`;
+        } else {
+          box.innerHTML =
+            findings.map(x => `<div class="verdict">[${htmlEsc(x.severity)}] ${htmlEsc(x.rule)} (${htmlEsc(x.file)}:${x.line}): ${htmlEsc(x.detail)}</div>`).join("") +
+            `<div class="attest-strip">Computed vm/qfile SHA-256: ${htmlEsc(analysis.sourceSha256)}</div>`;
+        }
+
+        const audit = parseLatestAuditTuple(auditRaw);
+        if (audit && audit.id > 0 && audit.onChainSha) {
+          const tier = audit.verified ? "VERIFIED" : "COMMUNITY";
+          if (audit.onChainSha === analysis.sourceSha256) {
+            attestEl.className = "attest-strip match";
+            attestEl.textContent = `ON-CHAIN ATTESTATION MATCH: Audit #${audit.id} [${tier} @ H:${audit.height}] | TargetAddr ${audit.targetAddr} | SHA-256 ${analysis.sourceSha256}`;
+          } else {
+            attestEl.className = "attest-strip mismatch";
+            attestEl.textContent = `ON-CHAIN ATTESTATION MISMATCH: Audit #${audit.id} [${tier} @ H:${audit.height}] recorded SHA-256 ${audit.onChainSha}, live vm/qfile SHA-256 is ${analysis.sourceSha256}`;
+          }
+        } else {
+          attestEl.className = "attest-strip";
+          attestEl.textContent = `NO ON-CHAIN AUDIT RECORD YET: ${pkg} | Computed vm/qfile SHA-256 ${analysis.sourceSha256}`;
+        }
+
+        tabsEl.innerHTML = files.map(f => `<button type="button" data-file="${htmlEsc(f)}">${htmlEsc(f)}</button>`).join("");
+        tabsEl.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => showSourceFile(btn.dataset.file));
+        });
+      } catch (e) {
+        st.textContent = "Error";
+        box.innerHTML = `<div class="verdict">Query error: ${htmlEsc(e.message)}</div>`;
+        attestEl.className = "attest-strip";
+        attestEl.textContent = "Attestation lookup unavailable due to RPC error.";
+      }
+    }
+
+    function parseUgnot(raw) {
+      const m = String(raw).match(/(\d+)ugnot/);
+      return m ? parseInt(m[1], 10) : 0;
+    }
+
+    async function queryIAVLTrajectory() {
+      const addr = document.getElementById("in-addr").value.trim();
+      const heights = document.getElementById("in-heights").value
+        .split(",")
+        .map(s => parseInt(s.trim(), 10))
+        .filter(n => !isNaN(n) && n > 0);
+      heights.push(0);
+      const tbody = document.getElementById("iavl-rows");
+      if (!addr) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:var(--crit);">Enter a valid g1... address.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = `<tr><td colspan="3" style="color:var(--muted);">Querying historical IAVL heights...</td></tr>`;
+      try {
+        let prev = null;
+        const rows = [];
+        for (const h of heights) {
+          const raw = await queryChainAbci(`bank/balances/${addr}`, "", h);
+          const val = parseUgnot(raw);
+          const delta = prev === null ? "-" : (val - prev >= 0 ? `+${(val - prev).toLocaleString("en-US")}` : `${(val - prev).toLocaleString("en-US")}`);
+          const dColor = prev === null ? "var(--muted)" : (val - prev > 0 ? "var(--ok)" : (val - prev < 0 ? "var(--crit)" : "var(--muted)"));
+          rows.push(`<tr><td>${h === 0 ? "LATEST TIP" : h}</td><td class="num">${val.toLocaleString("en-US")} ugnot</td><td class="num" style="color:${dColor}">${htmlEsc(delta)}</td></tr>`);
+          prev = val;
+        }
+        tbody.innerHTML = rows.join("");
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:var(--crit);">IAVL query error: ${htmlEsc(e.message)}</td></tr>`;
+      }
+    }
+
+    async function decodeBlock() {
+      const rawVal = document.getElementById("in-block").value.trim();
+      const h = Number(rawVal);
+      const out = document.getElementById("block-out");
+      if (!Number.isInteger(h) || isNaN(h) || h <= 0) {
+        out.textContent = "Validation error: block height must be a positive integer (> 0).";
+        return;
+      }
+      out.textContent = `Fetching /block_results?height=${h}...`;
+      try {
+        const res = await fetch(`${ONYX_RPC}/block_results?height=${h}`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} from ${ONYX_RPC}`);
+        }
+        const json = await res.json();
+        if (json?.error) {
+          const detail = json.error.data ? `${json.error.message} (${json.error.data})` : (json.error.message || JSON.stringify(json.error));
+          throw new Error(detail);
+        }
+        const txs = json?.result?.results?.deliver_tx || [];
+        const lines = [`=== BLOCK ${h} (${txs.length} DeliverTx) ===`];
+        if (txs.length === 0) {
+          lines.push("No transactions recorded in this block.");
+        }
+        txs.forEach((tx, idx) => {
+          const rb = tx.ResponseBase || {};
+          const evs = rb.Events || [];
+          const hasErr = Boolean(rb.Error);
+          const decodedData = rb.Data ? decodeUtf8B64(rb.Data).trim() : "";
+          const statusLabel = hasErr ? "FAILED" : "OK";
+          lines.push(`\n[Tx #${idx}] Status=${statusLabel} | GasUsed=${tx.GasUsed || 0}/${tx.GasWanted || 0} | Events=${evs.length}`);
+          if (hasErr) {
+            const errType = typeof rb.Error === "string" ? rb.Error : (rb.Error["@type"] || JSON.stringify(rb.Error));
+            lines.push(`  ! Error: ${errType}`);
+            if (rb.Log) lines.push(`  ! Log: ${rb.Log}`);
+          } else if (rb.Log && !rb.Log.includes("success:true")) {
+            lines.push(`  ! Log: ${rb.Log}`);
+          }
+          if (decodedData) {
+            lines.push(`  Return: ${decodedData.slice(0, 240)}${decodedData.length > 240 ? "..." : ""}`);
+          }
+          evs.forEach(ev => {
+            if (ev.type) {
+              const attrs = (ev.attrs || []).map(a => `${a.key}=${a.value}`).join(", ");
+              const pkgNote = ev.pkg_path ? ` [${ev.pkg_path}]` : "";
+              lines.push(`  - Event ${ev.type}${pkgNote}: ${attrs}`);
+            } else if (ev.from && ev.to) {
+              const c = Array.isArray(ev.coins) ? ev.coins.map(x => `${x.amount}${x.denom}`).join(",") : String(ev.coins || "");
+              lines.push(`  - Transfer: ${ev.from.slice(0, 12)}.. -> ${ev.to.slice(0, 12)}.. (${c})`);
+            } else if (ev.bytes_delta !== undefined) {
+              const feeStr = ev.fee_delta ? ` (${ev.fee_delta})` : "";
+              const pkgNote = ev.pkg_path ? ` [${ev.pkg_path}]` : "";
+              lines.push(`  - StorageDelta: ${ev.bytes_delta} bytes${feeStr}${pkgNote}`);
+            }
+          });
+        });
+        out.textContent = lines.join("\n");
+      } catch (e) {
+        out.textContent = "Block X-Ray error: " + e.message;
+      }
+    }
+
+    async function runEval() {
+      const pkg = document.getElementById("in-pkg").value.trim().replace(/\/+$/, "");
+      const expr = document.getElementById("in-eval").value.trim();
+      const out = document.getElementById("eval-out");
+      if (!pkg || !expr) {
+        out.textContent = "Validation error: both package path and qeval expression are required.";
+        return;
+      }
+      out.textContent = "Evaluating via vm/qeval...";
+      try {
+        const res = await queryChainAbci("vm/qeval", `${pkg}.${expr}`);
+        out.textContent = `Package: ${pkg}\nExpr:    ${expr}\nResult:\n${res}`;
+      } catch (e) {
+        out.textContent = "vm/qeval error: " + e.message;
+      }
+    }
+
+    async function initWorkbench() {
+      renderLabPresets();
+      document.getElementById("lab-editor").value = LAB_PRESETS[0].vuln;
+
+      try {
+        const sRes = await fetch(`${ONYX_RPC}/status`);
+        if (sRes.ok) {
+          const sj = await sRes.json();
+          document.getElementById("head-height").textContent = `onyx-1 Height: ${sj?.result?.sync_info?.latest_block_height || "--"}`;
+        }
+      } catch (_) {}
+
+      try {
+        const md = await queryChainAbci("vm/qrender", `${PARALLAX_PKG}:`);
+        const svgMatch = md.match(/data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+/);
+        if (svgMatch) {
+          document.getElementById("parallax-svg").innerHTML = `<img src="${svgMatch[0]}" alt="Parallax On-Chain Defense Trace SVG" />`;
+          document.getElementById("p-status").textContent = `Live | ${PARALLAX_PKG.replace("gno.land/", "")}`;
+        }
+      } catch (_) {
+        document.getElementById("p-status").textContent = "RPC error";
+      }
+
+      renderQuickEvalButtons(document.getElementById("in-pkg").value.trim());
+      scanPackage();
+      queryIAVLTrajectory();
+      decodeBlock();
+      runEval();
+    }
+
+    document.getElementById("in-pkg").addEventListener("input", e => {
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      renderQuickEvalButtons(e.target.value.trim());
+    });
+    document.getElementById("btn-scan").addEventListener("click", scanPackage);
+    document.getElementById("btn-lab-scan").addEventListener("click", scanInlineExploit);
+    document.getElementById("btn-lab-fix").addEventListener("click", loadSafeLabFix);
+    document.getElementById("btn-iavl").addEventListener("click", queryIAVLTrajectory);
+    document.getElementById("btn-block").addEventListener("click", decodeBlock);
+    document.getElementById("btn-eval").addEventListener("click", runEval);
+
+    (async () => {
+      await bootParallaxWasm();
+      await initWorkbench();
+    })();
+  </script>
+</body>
+</html>
